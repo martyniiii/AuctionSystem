@@ -12,18 +12,21 @@ public class AuctionsController : ControllerBase
         _context = context;
     }
 
-    // GET api/auctions
     [HttpGet]
-    public IActionResult GetAuctions()
+    public IActionResult GetAuctions([FromQuery] string? category)
     {
-        var auctions = _context.Auctions
+        var query = _context.Auctions
             .Include(a => a.Bids)
-            .ToList();
+            .AsQueryable();
 
-        return Ok(auctions);
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            query = query.Where(a => a.Category == category);
+        }
+
+        return Ok(query.ToList());
     }
 
-    // GET api/auctions/1
     [HttpGet("{id}")]
     public IActionResult GetAuction(int id)
     {
@@ -37,16 +40,28 @@ public class AuctionsController : ControllerBase
         return Ok(auction);
     }
 
-    // POST api/auctions
     [HttpPost]
-    public IActionResult CreateAuction([FromBody] Auction auction)
+    public IActionResult CreateAuction([FromBody] CreateAuctionDto dto)
     {
-        var user = _context.Users.Find(auction.UserId);
+        if (string.IsNullOrWhiteSpace(dto.Title) || dto.StartingPrice <= 0)
+            return BadRequest("Tytuł i cena wywoławcza są wymagane.");
+
+        var user = _context.Users.Find(dto.UserId);
 
         if (user == null)
             return BadRequest("Użytkownik nie istnieje.");
 
-        auction.CurrentPrice = auction.StartingPrice;
+        var auction = new Auction
+        {
+            Title = dto.Title,
+            Description = dto.Description,
+            Category = dto.Category,
+            StartingPrice = dto.StartingPrice,
+            CurrentPrice = dto.StartingPrice,
+            StartDate = dto.StartDate,
+            EndDate = dto.EndDate,
+            UserId = dto.UserId
+        };
 
         _context.Auctions.Add(auction);
         _context.SaveChanges();
@@ -54,28 +69,26 @@ public class AuctionsController : ControllerBase
         return CreatedAtAction(nameof(GetAuction), new { id = auction.Id }, auction);
     }
 
-    // PUT api/auctions/1
     [HttpPut("{id}")]
-    public IActionResult UpdateAuction(int id, [FromBody] Auction updatedAuction)
+    public IActionResult UpdateAuction(int id, [FromBody] CreateAuctionDto dto)
     {
         var auction = _context.Auctions.Find(id);
 
         if (auction == null)
             return NotFound();
 
-        auction.Title = updatedAuction.Title;
-        auction.Description = updatedAuction.Description;
-        auction.Category = updatedAuction.Category;
-        auction.StartingPrice = updatedAuction.StartingPrice;
-        auction.StartDate = updatedAuction.StartDate;
-        auction.EndDate = updatedAuction.EndDate;
+        auction.Title = dto.Title;
+        auction.Description = dto.Description;
+        auction.Category = dto.Category;
+        auction.StartingPrice = dto.StartingPrice;
+        auction.StartDate = dto.StartDate;
+        auction.EndDate = dto.EndDate;
 
         _context.SaveChanges();
 
         return NoContent();
     }
 
-    // DELETE api/auctions/1
     [HttpDelete("{id}")]
     public IActionResult DeleteAuction(int id)
     {
@@ -90,9 +103,8 @@ public class AuctionsController : ControllerBase
         return NoContent();
     }
 
-    // POST api/auctions/1/bids
     [HttpPost("{id}/bids")]
-    public IActionResult AddBid(int id, [FromBody] Bid bid)
+    public IActionResult AddBid(int id, [FromBody] CreateBidDto dto)
     {
         var auction = _context.Auctions
             .Include(a => a.Bids)
@@ -104,13 +116,23 @@ public class AuctionsController : ControllerBase
         if (DateTime.Now > auction.EndDate)
             return BadRequest("Aukcja zakończona.");
 
-        if (bid.Amount <= auction.CurrentPrice)
+        if (dto.Amount <= auction.CurrentPrice)
             return BadRequest("Oferta musi być wyższa niż aktualna.");
 
-        bid.AuctionId = id;
-        bid.CreatedAt = DateTime.Now;
+        var user = _context.Users.Find(dto.UserId);
 
-        auction.CurrentPrice = bid.Amount;
+        if (user == null)
+            return BadRequest("Użytkownik nie istnieje.");
+
+        var bid = new Bid
+        {
+            Amount = dto.Amount,
+            UserId = dto.UserId,
+            AuctionId = id,
+            CreatedAt = DateTime.Now
+        };
+
+        auction.CurrentPrice = dto.Amount;
 
         _context.Bids.Add(bid);
         _context.SaveChanges();

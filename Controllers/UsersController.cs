@@ -11,56 +11,62 @@ public class UsersController : ControllerBase
         _context = context;
     }
 
-    // GET api/users
     [HttpGet]
     public IActionResult GetUsers()
     {
-        var users = _context.Users.ToList();
-        return Ok(users);
+        return Ok(_context.Users.ToList());
     }
 
-    // GET api/users/1
     [HttpGet("{id}")]
     public IActionResult GetUser(int id)
     {
         var user = _context.Users.Find(id);
+
         if (user == null)
             return NotFound();
 
         return Ok(user);
     }
 
-    // POST api/users
     [HttpPost]
-    public IActionResult CreateUser([FromBody] User user)
+    public IActionResult CreateUser([FromBody] CreateUserDto dto)
     {
+        if (string.IsNullOrWhiteSpace(dto.Username) || string.IsNullOrWhiteSpace(dto.Email))
+            return BadRequest("Username i Email są wymagane.");
+
+        var user = new User
+        {
+            Username = dto.Username,
+            Email = dto.Email
+        };
+
         _context.Users.Add(user);
         _context.SaveChanges();
 
         return CreatedAtAction(nameof(GetUser), new { id = user.Id }, user);
     }
 
-    // PUT api/users/1
     [HttpPut("{id}")]
-    public IActionResult UpdateUser(int id, [FromBody] User updatedUser)
+    public IActionResult UpdateUser(int id, [FromBody] CreateUserDto dto)
     {
         var user = _context.Users.Find(id);
+
         if (user == null)
             return NotFound();
 
-        user.Username = updatedUser.Username;
-        user.Email = updatedUser.Email;
+        user.Username = dto.Username;
+        user.Email = dto.Email;
 
         _context.SaveChanges();
 
         return NoContent();
     }
 
-    // DELETE api/users/1
     [HttpDelete("{id}")]
     public IActionResult DeleteUser(int id)
     {
         var user = _context.Users.Find(id);
+
         if (user == null)
             return NotFound();
 
